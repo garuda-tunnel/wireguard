@@ -21,7 +21,15 @@ Local path: `../garuda/docs/AGENTS-platform.md`
 
 This repo is `garuda-wireguard`; its image is `ghcr.io/garuda-tunnel/garuda-wireguard`;
 its chart is `oci://ghcr.io/garuda-tunnel/charts/wireguard`. The chart `version` in
-`kube/charts/wireguard/Chart.yaml` MUST equal the git tag.
+`kube/charts/wireguard/Chart.yaml` MUST equal the git tag (`vX.Y.Z` ↔ `X.Y.Z`). The
+release job bumps the lines marked `# x-release-version` (`kube/charts/wireguard/Chart.yaml`
+and the `chart_version` default in `kube/variables.tf`) together; never edit them by hand.
+`appVersion` is a fixed `"0.1.0"` and carries no marker.
+
+The `kube` module takes a required `oci_prefix` (registry namespace without scheme or
+trailing slash). Chart and image references are derived from it unless `wireguard_image`
+is set; plain Helm defaults stay on the public registry. No default on the variable:
+a caller that forgets it must fail.
 
 ## WireGuard-specific notes
 

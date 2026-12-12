@@ -66,16 +66,31 @@ variable "persistent_keepalive" {
   default     = 25
 }
 
+variable "oci_prefix" {
+  description = "Registry namespace without scheme or trailing slash that serves the chart (<oci_prefix>/charts) and, unless wireguard_image is set, the image (<oci_prefix>/garuda-wireguard:<chart_version>). Public surface: ghcr.io/garuda-tunnel."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition = (
+      var.oci_prefix != "" &&
+      !strcontains(var.oci_prefix, "://") &&
+      !endswith(var.oci_prefix, "/")
+    )
+    error_message = "oci_prefix must be a non-empty registry namespace without a scheme or trailing slash, e.g. ghcr.io/garuda-tunnel."
+  }
+}
+
 variable "wireguard_image" {
-  description = "Image reference for the wg container. Empty ⇒ use the chart's pinned digest."
+  description = "Full image reference for the wg container. Empty ⇒ <oci_prefix>/garuda-wireguard:<chart_version>; a non-empty value wins over the image derived from oci_prefix."
   type        = string
   default     = ""
 }
 
 variable "chart_version" {
-  description = "Pinned OCI chart version (exact semver). Bumped in lockstep with Chart.yaml by release-please."
+  description = "Pinned OCI chart version (exact semver). Bumped in lockstep with Chart.yaml by the release."
   type        = string
-  default     = "3.0.0" # x-release-please-version
+  default     = "4.0.0" # x-release-version
 
   validation {
     condition     = can(regex("^\\d+\\.\\d+\\.\\d+$", var.chart_version))

@@ -20,6 +20,8 @@ variables {
   }
 
   wireguard_image = "ghcr.io/alexmkx/garuda-wireguard:latest"
+
+  oci_prefix = "ghcr.io/garuda-tunnel"
 }
 
 run "chart_resolves_from_oci" {
@@ -193,10 +195,10 @@ run "self_nonstandard_listen_port_accepted" {
   }
 }
 
-run "empty_wireguard_image_omits_images_key" {
-  # With wireguard_image empty, local.images_override == {} so the rendered
-  # helm values carry an empty images map. Helm deep-merges this no-op overlay
-  # onto the chart's values.yaml, preserving the chart-pinned digest.
+run "empty_wireguard_image_selects_registry_image" {
+  # With wireguard_image empty the module names the image itself from
+  # oci_prefix and chart_version (the same value the chart defaults to for the
+  # public namespace), so a non-public prefix can never fall back to ghcr.
   command = plan
 
   variables {
@@ -204,9 +206,84 @@ run "empty_wireguard_image_omits_images_key" {
   }
 
   assert {
-    condition     = strcontains(helm_release.wireguard.values[0], "\"images\": {}")
-    error_message = "with empty wireguard_image, rendered images must be an empty map so the chart's pinned digest wins"
+    condition     = yamldecode(helm_release.wireguard.values[0]).images.wireguard == "ghcr.io/garuda-tunnel/garuda-wireguard:${var.chart_version}"
+    error_message = "with empty wireguard_image, images.wireguard must be <oci_prefix>/garuda-wireguard:<chart_version>"
   }
+}
+
+# The selected namespace drives BOTH the chart lookup and the image, so an
+# internal deployment cannot pull the chart from one registry and the image
+# from another.
+run "selected_registry" {
+  command = plan
+
+  variables {
+    oci_prefix      = "registry.example.net/garuda/registry"
+    wireguard_image = ""
+  }
+
+  assert {
+    condition     = helm_release.wireguard.repository == "oci://registry.example.net/garuda/registry/charts"
+    error_message = "Chart lookup must use the selected namespace."
+  }
+  assert {
+    condition     = yamldecode(helm_release.wireguard.values[0]).images.wireguard == "registry.example.net/garuda/registry/garuda-wireguard:${var.chart_version}"
+    error_message = "An empty override must not fall back to the public image."
+  }
+  assert {
+    condition     = !strcontains(helm_release.wireguard.values[0], "ghcr.io")
+    error_message = "No public registry reference may remain in the rendered values."
+  }
+}
+
+run "explicit_image_overrides_selected_registry" {
+  command = plan
+
+  variables {
+    oci_prefix      = "registry.example.net/garuda/registry"
+    wireguard_image = "registry.example.net/other/garuda-wireguard@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+  }
+
+  assert {
+    condition     = yamldecode(helm_release.wireguard.values[0]).images.wireguard == "registry.example.net/other/garuda-wireguard@sha256:2222222222222222222222222222222222222222222222222222222222222222"
+    error_message = "A non-empty wireguard_image must win over the image derived from oci_prefix."
+  }
+  assert {
+    condition     = helm_release.wireguard.repository == "oci://registry.example.net/garuda/registry/charts"
+    error_message = "The chart lookup must still follow oci_prefix when the image is overridden."
+  }
+}
+
+# oci_prefix is a bare registry namespace: a scheme or a trailing slash would
+# yield oci://oci://... or a double slash in the chart and image references.
+run "oci_prefix_empty_rejected" {
+  command = plan
+
+  variables {
+    oci_prefix = ""
+  }
+
+  expect_failures = [var.oci_prefix]
+}
+
+run "oci_prefix_with_scheme_rejected" {
+  command = plan
+
+  variables {
+    oci_prefix = "oci://ghcr.io/garuda-tunnel"
+  }
+
+  expect_failures = [var.oci_prefix]
+}
+
+run "oci_prefix_trailing_slash_rejected" {
+  command = plan
+
+  variables {
+    oci_prefix = "ghcr.io/garuda-tunnel/"
+  }
+
+  expect_failures = [var.oci_prefix]
 }
 
 run "mtu_policy_default_site_mtu_1330" {

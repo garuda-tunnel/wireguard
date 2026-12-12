@@ -9,9 +9,10 @@ resource "terraform_data" "preshared_key" {
 }
 
 module "kube" {
-  source    = "../.."
-  namespace = "garuda"
-  name      = "wg-pt"
+  source     = "../.."
+  namespace  = "garuda"
+  name       = "wg-pt"
+  oci_prefix = "ghcr.io/garuda-tunnel"
 
   self = {
     kernel_ifname = "wg-pt"

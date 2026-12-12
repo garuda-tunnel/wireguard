@@ -23,7 +23,7 @@ locals {
     listen_port   = var.remote.listen_port
   }
 
-  images_override = var.wireguard_image == "" ? {} : { wireguard = var.wireguard_image }
+  images_override = { wireguard = var.wireguard_image != "" ? var.wireguard_image : "${var.oci_prefix}/garuda-wireguard:${var.chart_version}" }
 
   mtu_policy_values = {
     effectiveMtu    = local.effective_mtu
@@ -65,9 +65,9 @@ resource "helm_release" "wireguard" {
   namespace        = var.namespace
   create_namespace = false
 
-  # Consume the published chart from OCI by an exact pinned version.
-  # Source stays in kube/charts/wireguard for release-please / CI / local dev.
-  repository = "oci://ghcr.io/garuda-tunnel/charts"
+  # Consume the published chart from the selected registry by an exact pinned
+  # version. Source stays in kube/charts/wireguard for release / CI / local dev.
+  repository = "oci://${var.oci_prefix}/charts"
   chart      = "wireguard"
   version    = var.chart_version
 

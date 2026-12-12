@@ -1,4 +1,4 @@
-FROM linuxserver/wireguard:latest
+FROM docker.io/linuxserver/wireguard:latest
 USER root
 
 RUN apk add --no-cache jq nftables

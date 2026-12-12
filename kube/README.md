@@ -10,6 +10,7 @@ annotations, and sysctls at admission time.
 
 | Variable               | Required | Description |
 |------------------------|----------|-------------|
+| `oci_prefix`           | yes      | Registry namespace without scheme or trailing slash, e.g. `ghcr.io/garuda-tunnel`. Selects the chart (`oci://<oci_prefix>/charts`) and, when `wireguard_image` is empty, the image (`<oci_prefix>/garuda-wireguard:<chart_version>`). No default: a forgotten pass-through fails instead of silently using a public registry. |
 | `namespace`            | yes      | Existing namespace, typically `module.garuda_k8s.namespace`. |
 | `name`                 | yes      | Deployment name (DNS-1123), e.g. `wg-pt`. |
 | `self`                 | yes      | WireGuard local-peer object (e.g. `module.wireguard_tunnel[k].peers["edge"]`): `kernel_ifname`, `private_key`, `address`, optional `listen_port`. Extra attributes are dropped. Sensitive. |
@@ -17,7 +18,8 @@ annotations, and sysctls at admission time.
 | `allowed_nets`         | no       | List of `AllowedIPs` entries. Default `["0.0.0.0/0","224.0.0.0/4"]` (the `224.0.0.0/4` entry is required for OSPF multicast). |
 | `table`                | no       | Default `"off"`. Same semantics as `modules/wireguard/linux`. |
 | `persistent_keepalive` | no       | Default `25`. |
-| `wireguard_image`      | no       | Image reference for the `wg` container. Empty → chart's pinned digest. |
+| `chart_version`        | no       | Pinned OCI chart version, exact semver. Default `"3.0.0"`, bumped in lockstep with `Chart.yaml` by the release. Pin it together with the module `?ref=` when upgrading. |
+| `wireguard_image`      | no       | Full image reference for the `wg` container, e.g. a digest pin. Default empty → `<oci_prefix>/garuda-wireguard:<chart_version>`. A non-empty value wins over the derived image. |
 | `annotations`          | no       | Pod-template annotations passed as `podAnnotations` (e.g. Multus network annotation injected by MAP). |
 | `labels`               | no       | Pod-template labels passed as `podLabels` (e.g. garuda profile label injected by MAP). |
 | `configmaps`           | no       | Extra ConfigMaps to create before pod admission (e.g. FRR snippets for MAP-injected sidecar). |
@@ -49,8 +51,10 @@ module "wireguard_kube_pt" {
   }
   namespace = module.garuda_k8s_pt.namespace
   name      = "wg-pt"
-  self      = module.wireguard_tunnel_pt.peers["edge"]
-  remote    = module.wireguard_tunnel_pt.peers["core"]
+  # Public surface; root stacks pass their own registry namespace here.
+  oci_prefix = "ghcr.io/garuda-tunnel"
+  self       = module.wireguard_tunnel_pt.peers["edge"]
+  remote     = module.wireguard_tunnel_pt.peers["core"]
   # allowed_nets and mtu_policy default; override per site if needed.
   # annotations and labels are injected by the garuda_guest module:
   annotations = module.garuda_guest_pt.annotations
@@ -91,6 +95,22 @@ plan that touches the release would print them (issue #36).
   Whereabouts installation.
 - No multi-replica scaling. WireGuard private state is single-instance by
   construction.
+
+## Upgrading to the registry-selected module (breaking)
+
+`oci_prefix` is a new required input and there is no default. The module used to
+hardcode the public registry for the chart and (with an empty `wireguard_image`)
+let the chart fall back to the public image. Both now follow the prefix.
+
+- Pass the namespace that serves your chart and images. For the public surface:
+  `oci_prefix = "ghcr.io/garuda-tunnel"` — this resolves to the same chart
+  (`oci://ghcr.io/garuda-tunnel/charts`) and the same image tag
+  (`ghcr.io/garuda-tunnel/garuda-wireguard:<chart_version>`) as before.
+- A root stack that forgets the input fails on `validate`/`plan` with
+  `The argument "oci_prefix" is required` (`tofu init` alone does not report
+  it); `TF_VAR_oci_prefix` in the environment does not satisfy a module input.
+- With an empty `wireguard_image` the rendered values now always carry
+  `images.wireguard`. The chart's plain Helm default is unchanged and public.
 
 ## Upgrading from 2.x to 3.0.0 (breaking)
 
