@@ -90,7 +90,7 @@ variable "wireguard_image" {
 variable "chart_version" {
   description = "Pinned OCI chart version (exact semver). Bumped in lockstep with Chart.yaml by the release."
   type        = string
-  default     = "4.0.1" # x-release-version
+  default     = "4.0.2" # x-release-version
 
   validation {
     condition     = can(regex("^\\d+\\.\\d+\\.\\d+$", var.chart_version))
