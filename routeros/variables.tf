@@ -68,6 +68,12 @@ variable "ospf_area" {
   default     = "0.0.0.0"
 }
 
+variable "ospf_in_filter_chain" {
+  description = "Optional externally created input filter chain to raise a new instance's route distance during migration; create the chain and rules outside this module."
+  type        = string
+  default     = null
+}
+
 variable "mtu_policy" {
   description = "Site MTU/MSS policy. site_mtu derives effective_mtu and fixed_mss; otherwise effective_mtu and fixed_mss must be supplied explicitly."
   nullable    = false

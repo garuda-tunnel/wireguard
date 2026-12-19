@@ -27,9 +27,11 @@ deliberately excludes `private_key` (least privilege).
 | `interface_list` | no | RouterOS interface list to join (default: `LAN`). |
 | `ospf_router_id` | yes | OSPF router ID for this tunnel instance. |
 | `ospf_area` | no | OSPF area (default: `0.0.0.0`). |
+| `ospf_in_filter_chain` | no | Externally created input filter chain to raise route distance during migration (default: `null`). Create its chain and rules outside this module. |
 
 ## Outputs
 
 | Name | Description |
 |---|---|
 | `bypass_table_name` | Name of the per-tunnel bypass routing table. Caller must install a default route into this table. |
+| `ospf_in_filter_chain` | Inbound filter chain configured on the tunnel's OSPF instance. |

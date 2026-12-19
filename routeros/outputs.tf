@@ -20,3 +20,8 @@ output "bypass_table_name" {
   EOT
   value       = routeros_routing_table.wg_bypass.name
 }
+
+output "ospf_in_filter_chain" {
+  description = "Inbound filter chain configured on the tunnel's OSPF instance."
+  value       = routeros_routing_ospf_instance.this.in_filter_chain
+}

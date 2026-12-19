@@ -5,10 +5,11 @@
 # Announces all connected prefixes into OSPF (redistribute=connected).
 
 resource "routeros_routing_ospf_instance" "this" {
-  name         = "garuda-${var.self.tunnel_name}"
-  router_id    = var.ospf_router_id
-  redistribute = ["connected"]
-  comment      = "garuda-${var.self.tunnel_name}"
+  name            = "garuda-${var.self.tunnel_name}"
+  router_id       = var.ospf_router_id
+  redistribute    = ["connected"]
+  in_filter_chain = var.ospf_in_filter_chain
+  comment         = "garuda-${var.self.tunnel_name}"
 }
 
 resource "routeros_routing_ospf_area" "this" {

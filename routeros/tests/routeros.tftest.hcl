@@ -77,6 +77,33 @@ run "contract_routeros_tunnel_stack" {
   }
 }
 
+run "ospf_in_filter_default" {
+  command = plan
+
+  assert {
+    condition     = routeros_routing_ospf_instance.this.in_filter_chain == null
+    error_message = "The OSPF input filter must default to null."
+  }
+}
+
+run "ospf_in_filter_explicit" {
+  command = plan
+
+  variables {
+    ospf_in_filter_chain = "migration-pref"
+  }
+
+  assert {
+    condition     = routeros_routing_ospf_instance.this.in_filter_chain == "migration-pref"
+    error_message = "The OSPF instance must use the requested input filter chain."
+  }
+
+  assert {
+    condition     = output.ospf_in_filter_chain == "migration-pref"
+    error_message = "The configured filter must be observable to callers."
+  }
+}
+
 run "contract_requires_remote_endpoint_host" {
   command = plan
 
